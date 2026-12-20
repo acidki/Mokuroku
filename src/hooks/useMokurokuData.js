@@ -139,6 +139,14 @@ export function useMokurokuData() {
       return;
     }
 
+    // Surface OAuth redirect errors cleanly if any occur
+    const params = new URLSearchParams(window.location.search);
+    const oauthError = params.get('error_description') || params.get('error');
+    if (oauthError) {
+      setErrorMessage(oauthError);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
     let isMounted = true;
     supabase.auth
       .getSession()
@@ -220,6 +228,18 @@ export function useMokurokuData() {
   const signUp = async (email, password) => {
     if (!supabase) throw new Error('Supabase is not configured yet.');
     const { data, error } = await supabase.auth.signUp({ email, password });
+    if (error) throw error;
+    return data;
+  };
+
+  const signInWithGoogle = async () => {
+    if (!supabase) throw new Error('Supabase is not configured yet.');
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin,
+      },
+    });
     if (error) throw error;
     return data;
   };
@@ -435,6 +455,7 @@ export function useMokurokuData() {
     setErrorMessage,
     signIn,
     signUp,
+    signInWithGoogle,
     signOut,
     updateItemState,
     addDiaryEntry,

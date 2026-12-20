@@ -30,6 +30,7 @@ export function App() {
     setErrorMessage,
     signIn,
     signUp,
+    signInWithGoogle,
     signOut,
     updateItemState,
     addDiaryEntry,
@@ -310,6 +311,7 @@ export function App() {
         onClose={() => setAuthModalOpen(false)}
         onSignIn={signIn}
         onSignUp={signUp}
+        onSignInWithGoogle={signInWithGoogle}
       />
 
       {/* Toast Notification */}
