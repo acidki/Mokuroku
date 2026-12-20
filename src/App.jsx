@@ -1,0 +1,337 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
+import { isSupabaseConfigured } from './lib/supabase';
+import { useMokurokuData } from './hooks/useMokurokuData';
+import { Navbar } from './components/Navbar';
+import { DiscoverView } from './components/DiscoverView';
+import { DiaryView } from './components/DiaryView';
+import { ListsView } from './components/ListsView';
+import { QueueView } from './components/QueueView';
+import { AboutSection } from './components/AboutSection';
+import { ItemDetailModal } from './components/ItemDetailModal';
+import { AddCatalogModal } from './components/AddCatalogModal';
+import { NewListModal } from './components/NewListModal';
+import { AuthModal } from './components/AuthModal';
+
+export function App() {
+  const {
+    user,
+    authLoading,
+    catalogLoading,
+    userDataLoading,
+    catalogItems,
+    books,
+    podcasts,
+    itemStates,
+    diaryEntries,
+    allLists,
+    stats,
+    errorMessage,
+    setErrorMessage,
+    signIn,
+    signUp,
+    signOut,
+    updateItemState,
+    addDiaryEntry,
+    deleteDiaryEntry,
+    addCatalogItem,
+    createList,
+    deleteList,
+  } = useMokurokuData();
+
+  const [activeView, setActiveView] = useState('discover'); // 'discover' | 'diary' | 'lists' | 'queue'
+  const [selectedItemId, setSelectedItemId] = useState(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [addModalState, setAddModalState] = useState({
+    open: false,
+    initialTitle: '',
+    initialType: 'book',
+  });
+  const [newListModalOpen, setNewListModalOpen] = useState(false);
+  const [toast, setToast] = useState(null); // { type: 'success' | 'error', text: string }
+
+  const searchInputRef = useRef(null);
+
+  const selectedItem =
+    catalogItems.find((item) => item.id === selectedItemId) || null;
+
+  const showToast = (text, type = 'success') => {
+    setToast({ text, type });
+  };
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 3600);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const handleNavigate = (viewId) => {
+    if (viewId === 'about') {
+      setActiveView('discover');
+      setTimeout(() => {
+        document.getElementById('about-creator')?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+      return;
+    }
+    setActiveView(viewId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleQuickToggle = async (item, field) => {
+    if (!user) {
+      setAuthModalOpen(true);
+      showToast('Sign in to save your progress and ratings.', 'error');
+      return;
+    }
+    try {
+      await updateItemState(item, { [field]: !itemStates[item.id]?.[field] });
+    } catch (err) {
+      showToast(err.message || 'Could not update item status.', 'error');
+    }
+  };
+
+  const handleQuickAddYoutubePodcast = async (suggestion) => {
+    if (!user) {
+      setAuthModalOpen(true);
+      showToast('Sign in to add YouTube podcasts to your catalogue.', 'error');
+      return;
+    }
+    try {
+      const created = await addCatalogItem({
+        type: 'podcast',
+        title: suggestion.title,
+        creator: suggestion.creator,
+        year: suggestion.year,
+        category: suggestion.category,
+        cover_url: '',
+        source: 'YouTube',
+        description: suggestion.description,
+        links: [
+          { label: 'YouTube', url: suggestion.channelUrl },
+          {
+            label: 'Spotify',
+            url: `https://open.spotify.com/search/${encodeURIComponent(suggestion.title)}`,
+          },
+        ],
+      });
+      setSelectedItemId(created.id);
+      showToast(`Added "${created.title}" to catalogue!`);
+    } catch (err) {
+      showToast(err.message || 'Could not add podcast.', 'error');
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+      showToast('Signed out.');
+    } catch (err) {
+      showToast(err.message || 'Sign out failed.', 'error');
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#14181c] text-[#f2f5f7]">
+      <Navbar
+        activeView={activeView}
+        onNavigate={handleNavigate}
+        catalogItems={catalogItems}
+        user={user}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        onSignOut={handleSignOut}
+        onSelectItem={(item) => setSelectedItemId(item.id)}
+        onOpenAddModal={(initialTitle, initialType) =>
+          setAddModalState({ open: true, initialTitle, initialType })
+        }
+        onQuickAddYoutubePodcast={handleQuickAddYoutubePodcast}
+        searchInputRef={searchInputRef}
+      />
+
+      {/* Config / Error Notice Banner */}
+      {!isSupabaseConfigured && (
+        <div className="border-b border-[#ff8000]/25 bg-[#ff8000]/10 px-4 py-2 text-center text-xs text-[#ffd2a6]">
+          Read-only preview mode: Add <code className="font-mono text-white">VITE_SUPABASE_URL</code>{' '}
+          and <code className="font-mono text-white">VITE_SUPABASE_ANON_KEY</code> to{' '}
+          <code className="font-mono text-white">.env</code> to enable auth, cover uploads, and cloud sync.
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="mx-auto mt-4 w-full max-w-7xl px-4 sm:px-6">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-200">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-red-400 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrorMessage('')}
+              className="text-red-300 hover:text-white cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6">
+        {authLoading ? (
+          <div className="space-y-6">
+            <div className="h-44 rounded-2xl cover-shimmer border border-white/10" />
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="aspect-[2/3] rounded-xl cover-shimmer border border-white/10" />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <>
+            {activeView === 'discover' && (
+              <DiscoverView
+                books={books}
+                podcasts={podcasts}
+                itemStates={itemStates}
+                stats={stats}
+                user={user}
+                catalogLoading={catalogLoading}
+                onSelectItem={(item) => setSelectedItemId(item.id)}
+                onQuickToggle={handleQuickToggle}
+                onOpenAuth={() => setAuthModalOpen(true)}
+                onOpenAddModal={(initialTitle, initialType) =>
+                  setAddModalState({ open: true, initialTitle, initialType })
+                }
+              />
+            )}
+
+            {activeView === 'diary' && (
+              <DiaryView
+                diaryEntries={diaryEntries}
+                catalogItems={catalogItems}
+                user={user}
+                loading={userDataLoading}
+                onSelectItem={(item) => setSelectedItemId(item.id)}
+                onDeleteEntry={async (id) => {
+                  try {
+                    await deleteDiaryEntry(id);
+                    showToast('Diary entry removed.');
+                  } catch (err) {
+                    showToast(err.message || 'Could not delete entry.', 'error');
+                  }
+                }}
+                onOpenAuth={() => setAuthModalOpen(true)}
+                onBrowseDiscover={() => handleNavigate('discover')}
+              />
+            )}
+
+            {activeView === 'lists' && (
+              <ListsView
+                allLists={allLists}
+                catalogItems={catalogItems}
+                user={user}
+                onSelectItem={(item) => setSelectedItemId(item.id)}
+                onOpenNewListModal={() => {
+                  if (!user) {
+                    setAuthModalOpen(true);
+                    showToast('Sign in to create custom lists.', 'error');
+                    return;
+                  }
+                  setNewListModalOpen(true);
+                }}
+                onDeleteList={async (listId) => {
+                  try {
+                    await deleteList(listId);
+                    showToast('List deleted.');
+                  } catch (err) {
+                    showToast(err.message || 'Could not delete list.', 'error');
+                  }
+                }}
+              />
+            )}
+
+            {activeView === 'queue' && (
+              <QueueView
+                catalogItems={catalogItems}
+                itemStates={itemStates}
+                user={user}
+                onSelectItem={(item) => setSelectedItemId(item.id)}
+                onQuickToggle={handleQuickToggle}
+                onOpenAuth={() => setAuthModalOpen(true)}
+                onBrowseDiscover={() => handleNavigate('discover')}
+              />
+            )}
+          </>
+        )}
+      </main>
+
+      <AboutSection onNavigate={handleNavigate} />
+
+      {/* Modals */}
+      <ItemDetailModal
+        item={selectedItem}
+        itemState={selectedItem ? itemStates[selectedItem.id] : null}
+        diaryEntries={diaryEntries}
+        user={user}
+        onClose={() => setSelectedItemId(null)}
+        onRequireAuth={() => setAuthModalOpen(true)}
+        onUpdateState={updateItemState}
+        onAddDiaryEntry={addDiaryEntry}
+        onDeleteDiaryEntry={deleteDiaryEntry}
+      />
+
+      <AddCatalogModal
+        isOpen={addModalState.open}
+        initialTitle={addModalState.initialTitle}
+        initialType={addModalState.initialType}
+        user={user}
+        onClose={() => setAddModalState((prev) => ({ ...prev, open: false }))}
+        onRequireAuth={() => setAuthModalOpen(true)}
+        onCreateItem={async (payload) => {
+          const created = await addCatalogItem(payload);
+          showToast(`Added "${created.title}" to catalogue!`);
+          setSelectedItemId(created.id);
+        }}
+      />
+
+      <NewListModal
+        isOpen={newListModalOpen}
+        catalogItems={catalogItems}
+        user={user}
+        onClose={() => setNewListModalOpen(false)}
+        onRequireAuth={() => setAuthModalOpen(true)}
+        onCreateList={async (payload) => {
+          const created = await createList(payload);
+          showToast(`Created list "${created.name}"!`);
+        }}
+      />
+
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onSignIn={signIn}
+        onSignUp={signUp}
+      />
+
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl border border-white/15 bg-[#1e2329] px-4 py-3 text-xs font-semibold text-white shadow-2xl">
+          {toast.type === 'error' ? (
+            <AlertTriangle className="h-4 w-4 text-[#ff8000] shrink-0" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 text-[#00e054] shrink-0" />
+          )}
+          <span>{toast.text}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="ml-1 text-[#678] hover:text-white cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default App;
