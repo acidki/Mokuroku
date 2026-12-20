@@ -8,8 +8,12 @@ import { createClient } from '@supabase/supabase-js';
  * ============================================================================
  */
 const SUPABASE_CONFIG = {
-  url: import.meta.env.VITE_SUPABASE_URL || '',
-  anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || '',
+  url:
+    import.meta.env.VITE_SUPABASE_URL ||
+    'https://izbdqoyzikrrwqcaihnv.supabase.co',
+  anonKey:
+    import.meta.env.VITE_SUPABASE_ANON_KEY ||
+    'sb_publishable_bjiL4Y6JzA69JSMGK0iuDg_dMx4HkQT',
 };
 
 export const isSupabaseConfigured = Boolean(
