@@ -1,3 +1,5 @@
+import topBooks from './topBooks.json';
+
 export function getOpenLibraryCoverUrl(isbn) {
   const clean = (isbn || '').replace(/[^0-9Xx]/g, '');
   if (!clean) return '';
@@ -362,7 +364,38 @@ export const STARTER_PODCASTS = [
   },
 ];
 
-export const STARTER_CATALOG = [...STARTER_BOOKS, ...STARTER_PODCASTS];
+export const TOP_POPULAR_BOOKS = topBooks.map((b) => {
+  const query = encodeURIComponent(`${b.t} ${b.a}`);
+  const links = [
+    { label: 'Open Library', url: `https://openlibrary.org${b.k}` },
+    { label: 'Goodreads', url: `https://www.goodreads.com/search?q=${query}` },
+    {
+      label: 'Amazon',
+      url: b.i
+        ? `https://www.amazon.com/s?k=${b.i}`
+        : `https://www.amazon.com/s?k=${query}`,
+    },
+  ];
+  return {
+    id: b.id,
+    type: 'book',
+    title: b.t,
+    creator: b.a,
+    year: b.y,
+    category: b.c,
+    isbn: b.i || null,
+    cover_url: `https://covers.openlibrary.org/b/id/${b.cid}-L.jpg?default=false`,
+    source: 'Open Library',
+    description: `${b.t} by ${b.a}${b.y ? ` (${b.y})` : ''} — ${b.c}.`,
+    links,
+  };
+});
+
+export const STARTER_CATALOG = [
+  ...STARTER_BOOKS,
+  ...TOP_POPULAR_BOOKS,
+  ...STARTER_PODCASTS,
+];
 
 export const YOUTUBE_PODCAST_DIRECTORY = [
   {

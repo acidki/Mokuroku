@@ -21,6 +21,8 @@ export function NewListModal({ isOpen, catalogItems, user, onClose, onRequireAut
     );
   }, [catalogItems, pickerQuery]);
 
+  const visibleItems = useMemo(() => filteredItems.slice(0, 60), [filteredItems]);
+
   if (!isOpen) return null;
 
   const toggleItem = (id) => {
@@ -134,7 +136,7 @@ export function NewListModal({ isOpen, catalogItems, user, onClose, onRequireAut
             </div>
 
             <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto rounded-xl border border-white/10 bg-[#14181c] p-2.5 sm:grid-cols-2">
-              {filteredItems.map((item) => {
+              {visibleItems.map((item) => {
                 const selected = selectedIds.includes(item.id);
                 return (
                   <button
@@ -171,6 +173,11 @@ export function NewListModal({ isOpen, catalogItems, user, onClose, onRequireAut
                 );
               })}
             </div>
+            {filteredItems.length > visibleItems.length && (
+              <p className="text-[11px] text-[#678]">
+                Showing {visibleItems.length} of {filteredItems.length.toLocaleString()} items — type to search the full catalogue.
+              </p>
+            )}
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-2">

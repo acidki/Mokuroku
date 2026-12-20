@@ -57,18 +57,30 @@ export function Navbar({
   const trimmedQuery = query.trim().toLowerCase();
 
   const matchingCatalogItems = useMemo(() => {
-    return catalogItems
-      .filter((item) => {
-        if (filterType !== 'all' && item.type !== filterType) return false;
-        if (!trimmedQuery) return true;
-        return (
-          item.title.toLowerCase().includes(trimmedQuery) ||
-          (item.creator || '').toLowerCase().includes(trimmedQuery) ||
-          (item.category || '').toLowerCase().includes(trimmedQuery) ||
-          (item.isbn || '').toLowerCase().includes(trimmedQuery)
-        );
-      })
-      .slice(0, trimmedQuery ? 8 : 5);
+    const filtered = catalogItems.filter((item) => {
+      if (filterType !== 'all' && item.type !== filterType) return false;
+      if (!trimmedQuery) return true;
+      return (
+        item.title.toLowerCase().includes(trimmedQuery) ||
+        (item.creator || '').toLowerCase().includes(trimmedQuery) ||
+        (item.category || '').toLowerCase().includes(trimmedQuery) ||
+        (item.isbn || '').toLowerCase().includes(trimmedQuery)
+      );
+    });
+
+    if (!trimmedQuery) {
+      return filtered.slice(0, 5);
+    }
+
+    // Rank exact & prefix title matches first across the 1,000+ catalogue
+    const ranked = [...filtered].sort((a, b) => {
+      const aTitle = a.title.toLowerCase();
+      const bTitle = b.title.toLowerCase();
+      const aExact = aTitle === trimmedQuery ? 0 : aTitle.startsWith(trimmedQuery) ? 1 : 2;
+      const bExact = bTitle === trimmedQuery ? 0 : bTitle.startsWith(trimmedQuery) ? 1 : 2;
+      return aExact - bExact;
+    });
+    return ranked.slice(0, 8);
   }, [catalogItems, filterType, trimmedQuery]);
 
   // YouTube-style podcast fallback suggestions when searching for a podcast not yet in the catalogue
