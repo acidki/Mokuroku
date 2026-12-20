@@ -7,13 +7,19 @@ import { createClient } from '@supabase/supabase-js';
  * or replace the fallback strings below for quick local testing.
  * ============================================================================
  */
+function normalizeSupabaseUrl(raw = '') {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^[a-z0-9-]+$/i.test(trimmed)) {
+    return `https://${trimmed}.supabase.co`;
+  }
+  return `https://${trimmed}`;
+}
+
 const SUPABASE_CONFIG = {
-  url:
-    import.meta.env.VITE_SUPABASE_URL ||
-    'https://izbdqoyzikrrwqcaihnv.supabase.co',
-  anonKey:
-    import.meta.env.VITE_SUPABASE_ANON_KEY ||
-    'sb_publishable_bjiL4Y6JzA69JSMGK0iuDg_dMx4HkQT',
+  url: normalizeSupabaseUrl(import.meta.env.VITE_SUPABASE_URL || ''),
+  anonKey: (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim(),
 };
 
 export const isSupabaseConfigured = Boolean(
