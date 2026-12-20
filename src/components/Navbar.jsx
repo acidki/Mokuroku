@@ -263,12 +263,14 @@ export function Navbar({
                           </p>
                           <span
                             className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                              item.type === 'book'
+                              item.source === 'TED Talks'
+                                ? 'bg-[#eb0028]/20 text-[#ff4d67]'
+                                : item.type === 'book'
                                 ? 'bg-[#00e054]/15 text-[#00e054]'
                                 : 'bg-[#40bcf4]/15 text-[#40bcf4]'
                             }`}
                           >
-                            {item.type}
+                            {item.source === 'TED Talks' ? 'TED Talk' : item.type}
                           </span>
                         </div>
                         <p className="truncate text-xs text-[#9ab]">

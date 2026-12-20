@@ -47,6 +47,7 @@ export function App() {
     open: false,
     initialTitle: '',
     initialType: 'book',
+    initialSource: 'YouTube',
   });
   const [newListModalOpen, setNewListModalOpen] = useState(false);
   const [toast, setToast] = useState(null); // { type: 'success' | 'error', text: string }
@@ -199,8 +200,8 @@ export function App() {
                 onSelectItem={(item) => setSelectedItemId(item.id)}
                 onQuickToggle={handleQuickToggle}
                 onOpenAuth={() => setAuthModalOpen(true)}
-                onOpenAddModal={(initialTitle, initialType) =>
-                  setAddModalState({ open: true, initialTitle, initialType })
+                onOpenAddModal={(initialTitle, initialType, initialSource = 'YouTube') =>
+                  setAddModalState({ open: true, initialTitle, initialType, initialSource })
                 }
               />
             )}
@@ -284,6 +285,7 @@ export function App() {
         isOpen={addModalState.open}
         initialTitle={addModalState.initialTitle}
         initialType={addModalState.initialType}
+        initialSource={addModalState.initialSource}
         user={user}
         onClose={() => setAddModalState((prev) => ({ ...prev, open: false }))}
         onRequireAuth={() => setAuthModalOpen(true)}

@@ -391,10 +391,184 @@ export const TOP_POPULAR_BOOKS = topBooks.map((b) => {
   };
 });
 
+export const STARTER_TED_TALKS = [
+  {
+    id: '30000000-0000-4000-8000-000000000001',
+    type: 'podcast',
+    title: 'Do schools kill creativity?',
+    creator: 'Sir Ken Robinson',
+    year: 2006,
+    category: 'Creativity & Education',
+    isbn: null,
+    cover_url: 'https://i.ytimg.com/vi/iG9CE55wbtY/hqdefault.jpg',
+    source: 'TED Talks',
+    description:
+      'Sir Ken Robinson makes an entertaining and profoundly moving case for creating an education system that nurtures rather than undermines creativity.',
+    links: [
+      { label: 'YouTube', url: 'https://www.youtube.com/watch?v=iG9CE55wbtY' },
+      { label: 'TED', url: 'https://www.ted.com/search?q=Do+schools+kill+creativity' },
+    ],
+  },
+  {
+    id: '30000000-0000-4000-8000-000000000002',
+    type: 'podcast',
+    title: 'The power of vulnerability',
+    creator: 'Brené Brown',
+    year: 2010,
+    category: 'Psychology & Connection',
+    isbn: null,
+    cover_url: 'https://i.ytimg.com/vi/iCvmsMzlF7o/hqdefault.jpg',
+    source: 'TED Talks',
+    description:
+      'Researcher Brené Brown shares a deep insight from her research on human connection—how embracing vulnerability is the birthplace of joy, belonging, and courage.',
+    links: [
+      { label: 'YouTube', url: 'https://www.youtube.com/watch?v=iCvmsMzlF7o' },
+      { label: 'TED', url: 'https://www.ted.com/search?q=The+power+of+vulnerability' },
+    ],
+  },
+  {
+    id: '30000000-0000-4000-8000-000000000003',
+    type: 'podcast',
+    title: 'How great leaders inspire action',
+    creator: 'Simon Sinek',
+    year: 2009,
+    category: 'Leadership & Purpose',
+    isbn: null,
+    cover_url: 'https://i.ytimg.com/vi/qp0HIF3SfI4/hqdefault.jpg',
+    source: 'TED Talks',
+    description:
+      'Simon Sinek introduces the Golden Circle—explaining why the most inspiring leaders and movements always start with Why.',
+    links: [
+      { label: 'YouTube', url: 'https://www.youtube.com/watch?v=qp0HIF3SfI4' },
+      { label: 'TED', url: 'https://www.ted.com/search?q=How+great+leaders+inspire+action' },
+    ],
+  },
+  {
+    id: '30000000-0000-4000-8000-000000000004',
+    type: 'podcast',
+    title: 'Inside the mind of a master procrastinator',
+    creator: 'Tim Urban',
+    year: 2016,
+    category: 'Productivity & Habits',
+    isbn: null,
+    cover_url: 'https://i.ytimg.com/vi/arj7oStGLkU/hqdefault.jpg',
+    source: 'TED Talks',
+    description:
+      'With unforgettable humor and stick-figure illustrations, Tim Urban exposes the Instant Gratification Monkey and why long-term dreams need a deadline.',
+    links: [
+      { label: 'YouTube', url: 'https://www.youtube.com/watch?v=arj7oStGLkU' },
+      { label: 'TED', url: 'https://www.ted.com/search?q=Inside+the+mind+of+a+master+procrastinator' },
+    ],
+  },
+  {
+    id: '30000000-0000-4000-8000-000000000005',
+    type: 'podcast',
+    title: 'What makes a good life? Lessons from the longest study on happiness',
+    creator: 'Robert Waldinger',
+    year: 2015,
+    category: 'Well-being & Life',
+    isbn: null,
+    cover_url: 'https://i.ytimg.com/vi/8KkKuTCFvzI/hqdefault.jpg',
+    source: 'TED Talks',
+    description:
+      'Drawing from Harvard’s 75-year study of adult development, psychiatrist Robert Waldinger reveals the clearest lesson on what truly keeps us happier and healthier.',
+    links: [
+      { label: 'YouTube', url: 'https://www.youtube.com/watch?v=8KkKuTCFvzI' },
+      { label: 'TED', url: 'https://www.ted.com/search?q=What+makes+a+good+life+Robert+Waldinger' },
+    ],
+  },
+  {
+    id: '30000000-0000-4000-8000-000000000006',
+    type: 'podcast',
+    title: 'Grit: The power of passion and perseverance',
+    creator: 'Angela Lee Duckworth',
+    year: 2013,
+    category: 'Mindset & Resilience',
+    isbn: null,
+    cover_url: 'https://i.ytimg.com/vi/H14bBuluwB8/hqdefault.jpg',
+    source: 'TED Talks',
+    description:
+      'Psychologist Angela Lee Duckworth explains why grit—sustained passion and perseverance for long-term goals—predicts success far more than talent or IQ.',
+    links: [
+      { label: 'YouTube', url: 'https://www.youtube.com/watch?v=H14bBuluwB8' },
+      { label: 'TED', url: 'https://www.ted.com/search?q=Grit+Angela+Duckworth' },
+    ],
+  },
+  {
+    id: '30000000-0000-4000-8000-000000000007',
+    type: 'podcast',
+    title: 'The happy secret to better work',
+    creator: 'Shawn Achor',
+    year: 2011,
+    category: 'Positive Psychology',
+    isbn: null,
+    cover_url: 'https://i.ytimg.com/vi/fLJsdqxnZb0/hqdefault.jpg',
+    source: 'TED Talks',
+    description:
+      'Psychologist Shawn Achor argues we have the happiness formula backward—happiness fuels success, not the other way around—and shares simple daily habits to rewire optimism.',
+    links: [
+      { label: 'YouTube', url: 'https://www.youtube.com/watch?v=fLJsdqxnZb0' },
+      { label: 'TED', url: 'https://www.ted.com/search?q=The+happy+secret+to+better+work' },
+    ],
+  },
+  {
+    id: '30000000-0000-4000-8000-000000000008',
+    type: 'podcast',
+    title: 'How to speak so that people want to listen',
+    creator: 'Julian Treasure',
+    year: 2013,
+    category: 'Communication',
+    isbn: null,
+    cover_url: 'https://i.ytimg.com/vi/eIho2S0ZahI/hqdefault.jpg',
+    source: 'TED Talks',
+    description:
+      'Sound expert Julian Treasure breaks down the seven deadly sins of speaking and practical vocal habits that make your words more grounded, trustworthy, and empathetic.',
+    links: [
+      { label: 'YouTube', url: 'https://www.youtube.com/watch?v=eIho2S0ZahI' },
+      { label: 'TED', url: 'https://www.ted.com/search?q=How+to+speak+so+that+people+want+to+listen' },
+    ],
+  },
+  {
+    id: '30000000-0000-4000-8000-000000000009',
+    type: 'podcast',
+    title: 'Your body language may shape who you are',
+    creator: 'Amy Cuddy',
+    year: 2012,
+    category: 'Confidence & Presence',
+    isbn: null,
+    cover_url: 'https://i.ytimg.com/vi/Ks-_Mh1QhMc/hqdefault.jpg',
+    source: 'TED Talks',
+    description:
+      'Social psychologist Amy Cuddy explores how posture and presence influence confidence, self-perception, and showing up authentically in high-stakes moments.',
+    links: [
+      { label: 'YouTube', url: 'https://www.youtube.com/watch?v=Ks-_Mh1QhMc' },
+      { label: 'TED', url: 'https://www.ted.com/search?q=Your+body+language+may+shape+who+you+are' },
+    ],
+  },
+  {
+    id: '30000000-0000-4000-8000-000000000010',
+    type: 'podcast',
+    title: 'My philosophy for a happy life',
+    creator: 'Sam Berns',
+    year: 2013,
+    category: 'Life Philosophy',
+    isbn: null,
+    cover_url: 'https://i.ytimg.com/vi/36m1o-tM05g/hqdefault.jpg',
+    source: 'TED Talks',
+    description:
+      'In one of the most deeply moving TEDx talks ever recorded, Sam Berns shares three principles for living bravely, focusing on what you can do, and never missing a party.',
+    links: [
+      { label: 'YouTube', url: 'https://www.youtube.com/watch?v=36m1o-tM05g' },
+      { label: 'TED', url: 'https://www.ted.com/search?q=Sam+Berns+philosophy+happy+life' },
+    ],
+  },
+];
+
 export const STARTER_CATALOG = [
   ...STARTER_BOOKS,
   ...TOP_POPULAR_BOOKS,
   ...STARTER_PODCASTS,
+  ...STARTER_TED_TALKS,
 ];
 
 export const YOUTUBE_PODCAST_DIRECTORY = [
@@ -504,6 +678,19 @@ export const CURATED_STARTER_LISTS = [
       '20000000-0000-4000-8000-000000000002',
       '20000000-0000-4000-8000-000000000003',
       '20000000-0000-4000-8000-000000000005',
+    ],
+  },
+  {
+    id: 'curated-lifechanging-tedtalks',
+    isCurated: true,
+    name: 'Impactful, Life-Changing TED Talks',
+    description: 'Essential talks on creativity, vulnerability, purpose, grit, happiness, and living fully.',
+    item_ids: [
+      '30000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000002',
+      '30000000-0000-4000-8000-000000000003',
+      '30000000-0000-4000-8000-000000000005',
+      '30000000-0000-4000-8000-000000000010',
     ],
   },
 ];

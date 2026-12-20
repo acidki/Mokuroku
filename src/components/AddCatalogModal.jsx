@@ -14,18 +14,20 @@ import {
 import { getOpenLibraryCoverUrl } from '../data/starterCatalog';
 import { uploadCoverToStorage } from '../lib/supabase';
 
-const LINK_PRESETS = ['Amazon', 'Goodreads', 'Open Library', 'Spotify', 'YouTube', 'Apple Podcasts'];
+const LINK_PRESETS = ['Amazon', 'Goodreads', 'Open Library', 'Spotify', 'YouTube', 'TED', 'Apple Podcasts'];
 
 export function AddCatalogModal({
   isOpen,
   initialTitle = '',
   initialType = 'book',
+  initialSource = '',
   user,
   onClose,
   onRequireAuth,
   onCreateItem,
 }) {
   const [type, setType] = useState(initialType);
+  const [podcastSource, setPodcastSource] = useState(initialSource || 'YouTube');
   const [title, setTitle] = useState(initialTitle);
   const [creator, setCreator] = useState('');
   const [year, setYear] = useState('');
@@ -45,7 +47,10 @@ export function AddCatalogModal({
 
   useEffect(() => {
     if (isOpen) {
-      setType(initialType || 'book');
+      const nextType = initialType || 'book';
+      const nextSource = initialSource || 'YouTube';
+      setType(nextType);
+      setPodcastSource(nextSource);
       setTitle(initialTitle || '');
       setCreator('');
       setYear('');
@@ -56,18 +61,23 @@ export function AddCatalogModal({
       setError('');
       setOlPreviewStatus('idle');
       setLinks(
-        (initialType || 'book') === 'podcast'
-          ? [
-              { label: 'YouTube', url: '' },
-              { label: 'Spotify', url: '' },
-            ]
+        nextType === 'podcast'
+          ? nextSource === 'TED Talks'
+            ? [
+                { label: 'YouTube', url: '' },
+                { label: 'TED', url: '' },
+              ]
+            : [
+                { label: 'YouTube', url: '' },
+                { label: 'Spotify', url: '' },
+              ]
           : [
               { label: 'Amazon', url: '' },
               { label: 'Goodreads', url: '' },
             ]
       );
     }
-  }, [isOpen, initialTitle, initialType]);
+  }, [isOpen, initialTitle, initialType, initialSource]);
 
   // Auto-fetch and live-preview Open Library cover when typing ISBN-10/13
   useEffect(() => {
@@ -164,7 +174,7 @@ export function AddCatalogModal({
         category,
         isbn: type === 'book' ? isbn.replace(/[^0-9Xx]/g, '') : null,
         cover_url: coverUrl.trim() || null,
-        source: type === 'book' ? (isbn ? 'Open Library' : 'Community') : 'YouTube',
+        source: type === 'book' ? (isbn ? 'Open Library' : 'Community') : podcastSource,
         description,
         links: cleanedLinks,
       });
@@ -228,9 +238,31 @@ export function AddCatalogModal({
             }`}
           >
             <Headphones className="h-4 w-4" />
-            Podcast
+            Podcast / TED Talk
           </button>
         </div>
+
+        {type === 'podcast' && (
+          <div className="mb-4 flex items-center gap-2">
+            <span className="text-xs font-medium text-[#9ab]">Segment:</span>
+            {['YouTube', 'TED Talks'].map((seg) => (
+              <button
+                key={seg}
+                type="button"
+                onClick={() => setPodcastSource(seg)}
+                className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                  podcastSource === seg
+                    ? seg === 'TED Talks'
+                      ? 'bg-[#eb0028] text-white'
+                      : 'bg-[#40bcf4] text-[#14181c]'
+                    : 'bg-[#14181c] text-[#9ab] hover:text-white'
+                }`}
+              >
+                {seg === 'TED Talks' ? 'TED Talks' : 'Podcast Show'}
+              </button>
+            ))}
+          </div>
+        )}
 
         {error && (
           <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">

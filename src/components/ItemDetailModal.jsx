@@ -160,6 +160,11 @@ export function ItemDetailModal({
                     {item.category}
                   </span>
                 )}
+                {item.source === 'TED Talks' && (
+                  <span className="inline-flex items-center gap-1 rounded bg-[#eb0028] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                    TED Talks
+                  </span>
+                )}
                 {item.source === 'YouTube' && (
                   <span className="inline-flex items-center gap-1 rounded bg-red-500/15 px-2 py-0.5 text-[10px] font-semibold text-red-400">
                     <YouTubeIcon className="h-3 w-3" />

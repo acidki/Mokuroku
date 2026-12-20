@@ -74,6 +74,16 @@ export function DiscoverView({
     [filteredBooks, visibleCount]
   );
 
+  const regularPodcasts = useMemo(
+    () => podcasts.filter((p) => p.source !== 'TED Talks'),
+    [podcasts]
+  );
+
+  const tedTalks = useMemo(
+    () => podcasts.filter((p) => p.source === 'TED Talks'),
+    [podcasts]
+  );
+
   const hasMoreBooks = visibleCount < filteredBooks.length;
   return (
     <div className="space-y-10">
@@ -384,7 +394,7 @@ export function DiscoverView({
         )}
       </section>
 
-      {/* Popular Podcasts Grid (16:9 Landscape Cards with YouTube Badges) */}
+      {/* Popular Podcasts Area (Shows + TED Talks Segment) */}
       <section className="space-y-4">
         <div className="flex items-end justify-between border-b border-white/10 pb-2.5">
           <div>
@@ -393,12 +403,12 @@ export function DiscoverView({
               Popular Podcasts
             </h2>
             <p className="text-xs text-[#678]">
-              {podcasts.length} shows · Video &amp; audio podcasts tracked alongside your reading
+              {regularPodcasts.length} shows · Video &amp; audio podcasts tracked alongside your reading
             </p>
           </div>
           <button
             type="button"
-            onClick={() => onOpenAddModal('', 'podcast')}
+            onClick={() => onOpenAddModal('', 'podcast', 'YouTube')}
             className="inline-flex items-center gap-1 text-xs font-semibold text-[#40bcf4] hover:underline cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -407,7 +417,7 @@ export function DiscoverView({
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {podcasts.map((podcast) => {
+          {regularPodcasts.map((podcast) => {
             const state = itemStates[podcast.id];
             const isListened = Boolean(state?.is_read);
             const isLiked = Boolean(state?.is_liked);
@@ -513,6 +523,143 @@ export function DiscoverView({
               </div>
             );
           })}
+        </div>
+
+        {/* Dedicated Impactful TED Talks Segment inside the Podcast Area */}
+        <div className="mt-8 rounded-2xl border border-white/10 bg-[#181d23] p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-3">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex items-center rounded bg-[#eb0028] px-2 py-0.5 font-display text-xs font-extrabold tracking-tight text-white">
+                  TED
+                </span>
+                <h3 className="font-display text-base sm:text-lg font-bold uppercase tracking-wider text-white">
+                  Impactful &amp; Life-Changing TED Talks
+                </h3>
+              </div>
+              <p className="mt-1 text-xs text-[#9ab]">
+                {tedTalks.length} essential talks on creativity, vulnerability, leadership, grit, and happiness
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenAddModal('', 'podcast', 'TED Talks')}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#ff8000] hover:underline cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add TED Talk
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {tedTalks.map((talk) => {
+              const state = itemStates[talk.id];
+              const isListened = Boolean(state?.is_read);
+              const isLiked = Boolean(state?.is_liked);
+              const inQueue = Boolean(state?.in_queue);
+              const rating = Number(state?.rating || 0);
+
+              return (
+                <div key={talk.id} className="group flex flex-col">
+                  <div
+                    onClick={() => onSelectItem(talk)}
+                    className="podcast-card relative aspect-video w-full overflow-hidden rounded-xl bg-[#2c3440] cursor-pointer"
+                  >
+                    <CoverArt item={talk} />
+
+                    {/* TED + YouTube Badge */}
+                    <div className="absolute right-2 top-2 z-20 inline-flex items-center gap-1 rounded-md bg-black/85 px-1.5 py-0.5 text-[10px] font-bold text-white border border-white/10 backdrop-blur-sm">
+                      <span className="text-[#eb0028] font-extrabold">TED</span>
+                      <YouTubeIcon className="h-2.5 w-2.5 text-red-500" />
+                    </div>
+
+                    {/* Top-left user state pills */}
+                    {(isListened || isLiked || inQueue) && (
+                      <div className="absolute left-2 top-2 z-20 flex items-center gap-1 rounded-full bg-[#14181c]/85 px-2 py-0.5 backdrop-blur-sm border border-white/10">
+                        {isListened && (
+                          <Check className="h-3 w-3 text-[#00e054]" strokeWidth={3} />
+                        )}
+                        {isLiked && (
+                          <Heart className="h-3 w-3 text-[#ff8000]" fill="currentColor" />
+                        )}
+                        {inQueue && <BookmarkPlus className="h-3 w-3 text-[#40bcf4]" />}
+                      </div>
+                    )}
+
+                    {/* Hover Action Bar */}
+                    <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-end gap-1.5 bg-gradient-to-t from-black/90 via-black/40 to-transparent p-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onQuickToggle(talk, 'is_read');
+                        }}
+                        title={isListened ? 'Watched / Listened' : 'Mark Watched'}
+                        className={`rounded-md p-1.5 transition-colors cursor-pointer ${
+                          isListened
+                            ? 'bg-[#00e054] text-[#14181c]'
+                            : 'bg-[#1e2329]/90 text-white hover:bg-[#00e054] hover:text-[#14181c]'
+                        }`}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onQuickToggle(talk, 'is_liked');
+                        }}
+                        title={isLiked ? 'Liked' : 'Like'}
+                        className={`rounded-md p-1.5 transition-colors cursor-pointer ${
+                          isLiked
+                            ? 'bg-[#ff8000] text-[#14181c]'
+                            : 'bg-[#1e2329]/90 text-white hover:bg-[#ff8000] hover:text-[#14181c]'
+                        }`}
+                      >
+                        <Heart
+                          className="h-3.5 w-3.5"
+                          fill={isLiked ? 'currentColor' : 'none'}
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onQuickToggle(talk, 'in_queue');
+                        }}
+                        title={inQueue ? 'In Queue' : 'Add to Queue'}
+                        className={`rounded-md p-1.5 transition-colors cursor-pointer ${
+                          inQueue
+                            ? 'bg-[#40bcf4] text-[#14181c]'
+                            : 'bg-[#1e2329]/90 text-white hover:bg-[#40bcf4] hover:text-[#14181c]'
+                        }`}
+                      >
+                        <BookmarkPlus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Card Footer */}
+                  <div className="mt-2 px-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onSelectItem(talk)}
+                        className="line-clamp-1 text-left text-xs font-semibold text-white hover:text-[#ff8000] transition-colors cursor-pointer"
+                      >
+                        {talk.title}
+                      </button>
+                      {rating > 0 && <StarDisplay rating={rating} size={10} />}
+                    </div>
+                    <p className="truncate text-[11px] text-[#9ab]">
+                      {talk.creator}
+                      {talk.year ? ` · ${talk.year}` : ''}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </section>
     </div>
