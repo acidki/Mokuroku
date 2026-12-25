@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { extractDirectImageUrl, isSupabaseConfigured, supabase } from '../lib/supabase';
 import { CURATED_STARTER_LISTS, STARTER_CATALOG } from '../data/starterCatalog';
 
 function buildDefaultUsername(user) {
@@ -39,19 +39,28 @@ export function useMokurokuData() {
 
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Merge DB catalog items with starter catalog (DB items override starter items if same id)
+  // Merge DB catalog items with starter catalog:
+  // Put user-uploaded / community items FIRST so newly added books appear immediately in Discover.
   const catalogItems = useMemo(() => {
-    const byId = new Map();
+    const starterById = new Map();
     for (const item of STARTER_CATALOG) {
-      byId.set(item.id, item);
+      starterById.set(item.id, item);
     }
+
+    const communityItems = [];
     for (const dbItem of dbCatalogItems) {
-      byId.set(dbItem.id, {
+      const normalized = {
         ...dbItem,
         links: Array.isArray(dbItem.links) ? dbItem.links : [],
-      });
+      };
+      if (starterById.has(dbItem.id)) {
+        starterById.set(dbItem.id, normalized);
+      } else {
+        communityItems.push(normalized);
+      }
     }
-    return Array.from(byId.values());
+
+    return [...communityItems, ...Array.from(starterById.values())];
   }, [dbCatalogItems]);
 
   const books = useMemo(
@@ -738,7 +747,7 @@ export function useMokurokuData() {
         year: payload.year ? Number(payload.year) : null,
         category: payload.category?.trim() || null,
         isbn: payload.isbn?.trim() || null,
-        cover_url: payload.cover_url?.trim() || null,
+        cover_url: extractDirectImageUrl(payload.cover_url) || null,
         source: payload.source?.trim() || (payload.type === 'book' ? 'Community' : 'YouTube'),
         description: payload.description?.trim() || null,
         links: Array.isArray(payload.links) ? payload.links : [],

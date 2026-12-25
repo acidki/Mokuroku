@@ -40,8 +40,57 @@ export const supabase = isSupabaseConfigured
   : null;
 
 /**
+ * Unwraps Google Images search wrapper URLs (google.com/imgres?...&imgurl=...)
+ * and ensures http/https scheme on pasted image URLs.
+ */
+export function extractDirectImageUrl(rawUrl = '') {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:')) return trimmed;
+
+  try {
+    const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const parsed = new URL(withScheme);
+    if (
+      parsed.hostname.includes('google.') &&
+      parsed.pathname.includes('/imgres')
+    ) {
+      const imgUrl = parsed.searchParams.get('imgurl');
+      if (imgUrl) return imgUrl;
+    }
+    return withScheme;
+  } catch {
+    return trimmed;
+  }
+}
+
+function compressImageToDataUrl(file, maxDimension = 420) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Unsupported image format.'));
+      img.onload = () => {
+        const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
  * Uploads a custom cover image file directly to the Supabase Storage `covers` bucket.
- * Returns the public URL of the uploaded image.
+ * Falls back to a compressed data URL if Storage RLS/bucket is not yet configured.
  */
 export async function uploadCoverToStorage(file, userId) {
   if (!supabase) {
@@ -69,12 +118,14 @@ export async function uploadCoverToStorage(file, userId) {
     });
 
   if (uploadError) {
-    throw uploadError;
+    // Graceful fallback if covers bucket RLS policy hasn't been enabled yet
+    console.warn('Supabase Storage upload failed, using compressed cover fallback:', uploadError.message);
+    return compressImageToDataUrl(file, 420);
   }
 
   const { data } = supabase.storage.from('covers').getPublicUrl(filePath);
   if (!data?.publicUrl) {
-    throw new Error('Uploaded file, but failed to retrieve public URL.');
+    return compressImageToDataUrl(file, 420);
   }
   return data.publicUrl;
 }
@@ -126,12 +177,13 @@ export async function uploadAvatarToStorage(file, userId) {
   }
 
   if (uploadError) {
-    throw uploadError;
+    console.warn('Avatar Storage upload failed, using compressed avatar fallback:', uploadError.message);
+    return compressImageToDataUrl(file, 256);
   }
 
   const { data } = supabase.storage.from(bucket).getPublicUrl(filePath);
   if (!data?.publicUrl) {
-    throw new Error('Uploaded avatar, but failed to retrieve public URL.');
+    return compressImageToDataUrl(file, 256);
   }
   return data.publicUrl;
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen, Headphones } from 'lucide-react';
+import { extractDirectImageUrl } from '../lib/supabase';
 
 const PALETTES = [
   ['#1f2937', '#0f172a', '#00e054'],
@@ -19,11 +20,12 @@ function pickPalette(seedText = '') {
 }
 
 export function CoverArt({ item, className = '', showTypeFallbackBadge = true }) {
-  const [status, setStatus] = useState(item?.cover_url ? 'loading' : 'error');
+  const resolvedCoverUrl = extractDirectImageUrl(item?.cover_url || '');
+  const [status, setStatus] = useState(resolvedCoverUrl ? 'loading' : 'error');
 
   useEffect(() => {
-    setStatus(item?.cover_url ? 'loading' : 'error');
-  }, [item?.cover_url]);
+    setStatus(resolvedCoverUrl ? 'loading' : 'error');
+  }, [resolvedCoverUrl]);
 
   const [bgTop, bgBottom, accent] = pickPalette(item?.title || item?.id || 'mokuroku');
   const isPodcast = item?.type === 'podcast';
@@ -38,9 +40,9 @@ export function CoverArt({ item, className = '', showTypeFallbackBadge = true })
       )}
 
       {/* Real cover image */}
-      {item?.cover_url && status !== 'error' && (
+      {resolvedCoverUrl && status !== 'error' && (
         <img
-          src={item.cover_url}
+          src={resolvedCoverUrl}
           alt={item.title}
           loading="lazy"
           onLoad={() => setStatus('loaded')}

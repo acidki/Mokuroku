@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { getOpenLibraryCoverUrl } from '../data/starterCatalog';
-import { uploadCoverToStorage } from '../lib/supabase';
+import { extractDirectImageUrl, uploadCoverToStorage } from '../lib/supabase';
 
 const LINK_PRESETS = ['Amazon', 'Goodreads', 'Open Library', 'Spotify', 'YouTube', 'TED', 'Apple Podcasts'];
 
@@ -80,13 +80,16 @@ export function AddCatalogModal({
   }, [isOpen, initialTitle, initialType, initialSource]);
 
   // Auto-fetch and live-preview Open Library cover when typing ISBN-10/13
+  // (without overwriting a manually uploaded/pasted non-OpenLibrary cover)
   useEffect(() => {
     if (type !== 'book') return;
     const clean = isbn.replace(/[^0-9Xx]/g, '');
     if (clean.length === 10 || clean.length === 13) {
-      const olUrl = getOpenLibraryCoverUrl(clean);
-      setOlPreviewStatus('loading');
-      setCoverUrl(olUrl);
+      if (!coverUrl || coverUrl.includes('covers.openlibrary.org')) {
+        const olUrl = getOpenLibraryCoverUrl(clean);
+        setOlPreviewStatus('loading');
+        setCoverUrl(olUrl);
+      }
     }
   }, [isbn, type]);
 
@@ -109,6 +112,7 @@ export function AddCatalogModal({
 
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setError('');
 
@@ -123,7 +127,7 @@ export function AddCatalogModal({
       setCoverUrl(publicUrl);
       setOlPreviewStatus('loaded');
     } catch (err) {
-      setError(err.message || 'Failed to upload cover image to Supabase Storage.');
+      setError(err.message || 'Failed to upload cover image.');
     } finally {
       setUploadingCover(false);
     }
@@ -164,6 +168,9 @@ export function AddCatalogModal({
         url: l.url.trim().startsWith('http') ? l.url.trim() : `https://${l.url.trim()}`,
       }));
 
+    const cleanedIsbn = type === 'book' ? isbn.replace(/[^0-9Xx]/g, '') : '';
+    const resolvedCover = extractDirectImageUrl(coverUrl);
+
     setSubmitting(true);
     try {
       await onCreateItem({
@@ -172,9 +179,9 @@ export function AddCatalogModal({
         creator: creator || 'Unknown',
         year: year ? Number(year) : null,
         category,
-        isbn: type === 'book' ? isbn.replace(/[^0-9Xx]/g, '') : null,
-        cover_url: coverUrl.trim() || null,
-        source: type === 'book' ? (isbn ? 'Open Library' : 'Community') : podcastSource,
+        isbn: cleanedIsbn || null,
+        cover_url: resolvedCover || null,
+        source: type === 'book' ? (cleanedIsbn ? 'Open Library' : 'Community') : podcastSource,
         description,
         links: cleanedLinks,
       });
@@ -261,6 +268,19 @@ export function AddCatalogModal({
                 {seg === 'TED Talks' ? 'TED Talks' : 'Podcast Show'}
               </button>
             ))}
+          </div>
+        )}
+
+        {!user && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-[#ff8000]/30 bg-[#ff8000]/10 p-3 text-xs text-[#ffd2a6]">
+            <span>Sign in to upload cover art and add books/podcasts to the catalogue.</span>
+            <button
+              type="button"
+              onClick={onRequireAuth}
+              className="shrink-0 rounded-md bg-[#00e054] px-3 py-1 font-bold text-[#14181c] hover:bg-[#00c84b] cursor-pointer"
+            >
+              Sign In
+            </button>
           </div>
         )}
 
@@ -408,11 +428,12 @@ export function AddCatalogModal({
                   Cover Image URL (or upload on the left)
                 </label>
                 <input
-                  type="url"
+                  type="text"
                   value={coverUrl}
                   onChange={(e) => {
-                    setCoverUrl(e.target.value);
-                    setOlPreviewStatus(e.target.value ? 'loading' : 'idle');
+                    const next = extractDirectImageUrl(e.target.value);
+                    setCoverUrl(next);
+                    setOlPreviewStatus(next ? 'loading' : 'idle');
                   }}
                   placeholder="https://..."
                   className="w-full rounded-lg border border-white/10 bg-[#14181c] px-3 py-2 text-sm text-white placeholder-[#678] focus:border-[#00e054] focus:outline-none"
@@ -471,7 +492,7 @@ export function AddCatalogModal({
                     <option value="Custom">Custom</option>
                   </select>
                   <input
-                    type="url"
+                    type="text"
                     value={row.url}
                     onChange={(e) => handleUpdateLink(idx, 'url', e.target.value)}
                     placeholder="https://..."
