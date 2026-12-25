@@ -2,6 +2,23 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { CURATED_STARTER_LISTS, STARTER_CATALOG } from '../data/starterCatalog';
 
+function buildDefaultUsername(user) {
+  const emailPrefix = (user?.email || 'reader').split('@')[0];
+  let clean = emailPrefix.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/^_+|_+$/g, '');
+  if (clean.length < 3) clean = `reader_${clean || 'user'}`;
+  return clean.slice(0, 20);
+}
+
+export function sanitizeUsername(raw = '') {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 24);
+}
+
 export function useMokurokuData() {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
@@ -13,6 +30,13 @@ export function useMokurokuData() {
   const [itemStates, setItemStates] = useState({}); // { [itemId]: stateRow }
   const [diaryEntries, setDiaryEntries] = useState([]);
   const [userLists, setUserLists] = useState([]);
+
+  // Profile & Friendships state
+  const [profile, setProfile] = useState(null);
+  const [friendships, setFriendships] = useState([]);
+  const [relatedProfiles, setRelatedProfiles] = useState({}); // { [userId]: profileRow }
+  const [profileSchemaMissing, setProfileSchemaMissing] = useState(false);
+
   const [errorMessage, setErrorMessage] = useState('');
 
   // Merge DB catalog items with starter catalog (DB items override starter items if same id)
@@ -86,48 +110,172 @@ export function useMokurokuData() {
     }
   }, []);
 
-  const fetchUserData = useCallback(async (userId) => {
-    if (!supabase || !userId) {
-      setItemStates({});
-      setDiaryEntries([]);
-      setUserLists([]);
+  const fetchProfileAndFriends = useCallback(async (authUser) => {
+    if (!supabase || !authUser) {
+      setProfile(null);
+      setFriendships([]);
+      setRelatedProfiles({});
       return;
     }
-    setUserDataLoading(true);
+
     try {
-      const [statesRes, diaryRes, listsRes] = await Promise.all([
-        supabase.from('user_item_states').select('*').eq('user_id', userId),
-        supabase
-          .from('diary_entries')
-          .select('*')
-          .eq('user_id', userId)
-          .order('log_date', { ascending: false })
-          .order('created_at', { ascending: false }),
-        supabase
-          .from('lists')
-          .select('*')
-          .eq('user_id', userId)
-          .order('created_at', { ascending: false }),
-      ]);
+      let { data: prof, error: profErr } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', authUser.id)
+        .maybeSingle();
 
-      if (statesRes.error) throw statesRes.error;
-      if (diaryRes.error) throw diaryRes.error;
-      if (listsRes.error) throw listsRes.error;
-
-      const stateMap = {};
-      for (const row of statesRes.data || []) {
-        stateMap[row.item_id] = row;
+      if (profErr) {
+        if (profErr.code === 'PGRST205') {
+          setProfileSchemaMissing(true);
+          return;
+        }
+        throw profErr;
       }
-      setItemStates(stateMap);
-      setDiaryEntries(diaryRes.data || []);
-      setUserLists(listsRes.data || []);
+
+      setProfileSchemaMissing(false);
+
+      // Auto-create an initial profile on first login so user immediately gets a shareable username
+      if (!prof) {
+        const base = buildDefaultUsername(authUser);
+        const displayName =
+          authUser.user_metadata?.full_name ||
+          authUser.user_metadata?.name ||
+          base;
+        const avatarUrl = authUser.user_metadata?.avatar_url || null;
+
+        let created = null;
+        const firstTry = await supabase
+          .from('profiles')
+          .insert({
+            id: authUser.id,
+            username: base,
+            display_name: displayName,
+            avatar_url: avatarUrl,
+            featured_item_ids: [],
+          })
+          .select()
+          .single();
+
+        if (!firstTry.error) {
+          created = firstTry.data;
+        } else {
+          // Username taken -> append short user id suffix
+          const fallbackUsername = `${base.slice(0, 18)}_${authUser.id.slice(0, 4)}`;
+          const secondTry = await supabase
+            .from('profiles')
+            .insert({
+              id: authUser.id,
+              username: fallbackUsername,
+              display_name: displayName,
+              avatar_url: avatarUrl,
+              featured_item_ids: [],
+            })
+            .select()
+            .single();
+          if (!secondTry.error) created = secondTry.data;
+        }
+        prof = created;
+      }
+
+      setProfile(prof || null);
+
+      const { data: frRows, error: frErr } = await supabase
+        .from('friendships')
+        .select('*')
+        .or(`requester_id.eq.${authUser.id},addressee_id.eq.${authUser.id}`)
+        .order('updated_at', { ascending: false });
+
+      if (frErr) {
+        if (frErr.code === 'PGRST205') {
+          setProfileSchemaMissing(true);
+          return;
+        }
+        throw frErr;
+      }
+
+      const rows = frRows || [];
+      setFriendships(rows);
+
+      const otherIds = Array.from(
+        new Set(
+          rows
+            .map((r) => (r.requester_id === authUser.id ? r.addressee_id : r.requester_id))
+            .filter(Boolean)
+        )
+      );
+
+      if (otherIds.length > 0) {
+        const { data: otherProfiles } = await supabase
+          .from('profiles')
+          .select('*')
+          .in('id', otherIds);
+        const map = {};
+        for (const p of otherProfiles || []) {
+          map[p.id] = p;
+        }
+        setRelatedProfiles(map);
+      } else {
+        setRelatedProfiles({});
+      }
     } catch (err) {
-      console.error('Failed to load user data:', err);
-      setErrorMessage(err.message || 'Could not load your saved logs from Supabase.');
-    } finally {
-      setUserDataLoading(false);
+      console.error('Failed to load profile/friends:', err);
     }
   }, []);
+
+  const fetchUserData = useCallback(
+    async (authUser) => {
+      const userId = typeof authUser === 'string' ? authUser : authUser?.id;
+      if (!supabase || !userId) {
+        setItemStates({});
+        setDiaryEntries([]);
+        setUserLists([]);
+        setProfile(null);
+        setFriendships([]);
+        setRelatedProfiles({});
+        return;
+      }
+      setUserDataLoading(true);
+      try {
+        const [statesRes, diaryRes, listsRes] = await Promise.all([
+          supabase.from('user_item_states').select('*').eq('user_id', userId),
+          supabase
+            .from('diary_entries')
+            .select('*')
+            .eq('user_id', userId)
+            .order('log_date', { ascending: false })
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('lists')
+            .select('*')
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false }),
+        ]);
+
+        if (statesRes.error) throw statesRes.error;
+        if (diaryRes.error) throw diaryRes.error;
+        if (listsRes.error) throw listsRes.error;
+
+        const stateMap = {};
+        for (const row of statesRes.data || []) {
+          stateMap[row.item_id] = row;
+        }
+        setItemStates(stateMap);
+        setDiaryEntries(diaryRes.data || []);
+        setUserLists(listsRes.data || []);
+
+        if (typeof authUser === 'object') {
+          await fetchProfileAndFriends(authUser);
+        }
+      } catch (err) {
+        console.error('Failed to load user data:', err);
+        setErrorMessage(err.message || 'Could not load your saved logs from Supabase.');
+      } finally {
+        setUserDataLoading(false);
+      }
+    },
+    [fetchProfileAndFriends]
+  );
 
   useEffect(() => {
     fetchCatalog();
@@ -139,7 +287,6 @@ export function useMokurokuData() {
       return;
     }
 
-    // Surface OAuth redirect errors cleanly if any occur
     const params = new URLSearchParams(window.location.search);
     const oauthError = params.get('error_description') || params.get('error');
     if (oauthError) {
@@ -156,7 +303,7 @@ export function useMokurokuData() {
         setUser(sessionUser);
         setAuthLoading(false);
         if (sessionUser) {
-          fetchUserData(sessionUser.id);
+          fetchUserData(sessionUser);
         }
       })
       .catch((err) => {
@@ -168,11 +315,14 @@ export function useMokurokuData() {
       const nextUser = session?.user ?? null;
       setUser(nextUser);
       if (nextUser) {
-        fetchUserData(nextUser.id);
+        fetchUserData(nextUser);
       } else {
         setItemStates({});
         setDiaryEntries([]);
         setUserLists([]);
+        setProfile(null);
+        setFriendships([]);
+        setRelatedProfiles({});
       }
     });
 
@@ -248,6 +398,217 @@ export function useMokurokuData() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
+  };
+
+  const checkUsernameAvailable = async (rawUsername) => {
+    if (!supabase) return false;
+    const clean = sanitizeUsername(rawUsername);
+    if (clean.length < 3) return false;
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id')
+      .ilike('username', clean)
+      .maybeSingle();
+
+    if (error) return false;
+    if (!data) return true;
+    return user ? data.id === user.id : false;
+  };
+
+  const saveProfile = async ({ username, displayName, bio, avatarUrl, featuredItemIds }) => {
+    if (!supabase || !user) {
+      throw new Error('Sign in required to update your profile.');
+    }
+    const cleanUsername = sanitizeUsername(username);
+    if (!/^[a-z0-9_]{3,24}$/.test(cleanUsername)) {
+      throw new Error('Username must be 3–24 characters using letters, numbers, or underscores.');
+    }
+
+    const featuredIds = Array.isArray(featuredItemIds) ? featuredItemIds.slice(0, 4) : [];
+    const featuredItems = catalogItems.filter((i) => featuredIds.includes(i.id));
+    await Promise.all(featuredItems.map((i) => ensureItemInDb(i)));
+
+    const payload = {
+      id: user.id,
+      username: cleanUsername,
+      display_name: displayName?.trim() || cleanUsername,
+      bio: bio?.trim() || null,
+      avatar_url: avatarUrl?.trim() || null,
+      featured_item_ids: featuredIds,
+      updated_at: new Date().toISOString(),
+    };
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .upsert(payload, { onConflict: 'id' })
+      .select()
+      .single();
+
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error(`Username "@${cleanUsername}" is already taken.`);
+      }
+      if (error.code === 'PGRST205') {
+        setProfileSchemaMissing(true);
+        throw new Error('Profiles table not created yet. Run supabase/profiles_migration.sql in Supabase.');
+      }
+      throw error;
+    }
+
+    setProfile(data);
+    return data;
+  };
+
+  const toggleFeaturedBook = async (item) => {
+    if (!user) throw new Error('Sign in required to feature books.');
+    const currentIds = Array.isArray(profile?.featured_item_ids)
+      ? profile.featured_item_ids
+      : [];
+    const exists = currentIds.includes(item.id);
+    if (!exists && currentIds.length >= 4) {
+      throw new Error('You can feature up to 4 favorite books. Remove one first in Edit Profile.');
+    }
+    const nextIds = exists
+      ? currentIds.filter((id) => id !== item.id)
+      : [...currentIds, item.id];
+
+    return saveProfile({
+      username: profile?.username || buildDefaultUsername(user),
+      displayName: profile?.display_name || '',
+      bio: profile?.bio || '',
+      avatarUrl: profile?.avatar_url || '',
+      featuredItemIds: nextIds,
+    });
+  };
+
+  const loadPublicProfile = useCallback(async (rawUsername) => {
+    if (!supabase) return { error: 'Supabase is not configured.' };
+    const clean = sanitizeUsername(rawUsername);
+    if (!clean) return { error: 'Invalid username.' };
+
+    const { data: prof, error: profErr } = await supabase
+      .from('profiles')
+      .select('*')
+      .ilike('username', clean)
+      .maybeSingle();
+
+    if (profErr) {
+      if (profErr.code === 'PGRST205') {
+        return { schemaMissing: true, error: 'Profiles table not created yet.' };
+      }
+      return { error: profErr.message };
+    }
+
+    if (!prof) {
+      return { notFound: true, error: `No Mokuroku user found with username "@${clean}".` };
+    }
+
+    const [statesRes, diaryRes, friendsRes] = await Promise.all([
+      supabase.from('user_item_states').select('*').eq('user_id', prof.id),
+      supabase
+        .from('diary_entries')
+        .select('*')
+        .eq('user_id', prof.id)
+        .order('log_date', { ascending: false })
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('friendships')
+        .select('*')
+        .eq('status', 'accepted')
+        .or(`requester_id.eq.${prof.id},addressee_id.eq.${prof.id}`),
+    ]);
+
+    const stateMap = {};
+    for (const row of statesRes.data || []) {
+      stateMap[row.item_id] = row;
+    }
+
+    const friendRows = friendsRes.data || [];
+    const friendIds = Array.from(
+      new Set(
+        friendRows.map((r) => (r.requester_id === prof.id ? r.addressee_id : r.requester_id))
+      )
+    );
+    let friendProfiles = [];
+    if (friendIds.length > 0) {
+      const { data: fp } = await supabase
+        .from('profiles')
+        .select('*')
+        .in('id', friendIds);
+      friendProfiles = fp || [];
+    }
+
+    return {
+      profile: prof,
+      itemStates: stateMap,
+      diaryEntries: diaryRes.data || [],
+      friendProfiles,
+    };
+  }, []);
+
+  const searchProfilesByUsername = useCallback(async (queryText) => {
+    if (!supabase) return [];
+    const q = queryText.trim().replace(/^@/, '');
+    if (!q) {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(12);
+      if (error) throw error;
+      return data || [];
+    }
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .or(`username.ilike.%${q}%,display_name.ilike.%${q}%`)
+      .limit(15);
+
+    if (error) throw error;
+    return data || [];
+  }, []);
+
+  const sendFriendRequest = async (targetUserId) => {
+    if (!supabase || !user) throw new Error('Sign in required to send friend requests.');
+    if (targetUserId === user.id) throw new Error('You cannot send a friend request to yourself.');
+
+    const { data, error } = await supabase
+      .from('friendships')
+      .insert({
+        requester_id: user.id,
+        addressee_id: targetUserId,
+        status: 'pending',
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+    await fetchProfileAndFriends(user);
+    return data;
+  };
+
+  const respondFriendRequest = async (friendshipId, status) => {
+    if (!supabase || !user) throw new Error('Sign in required.');
+    const { error } = await supabase
+      .from('friendships')
+      .update({ status, updated_at: new Date().toISOString() })
+      .eq('id', friendshipId)
+      .eq('addressee_id', user.id);
+
+    if (error) throw error;
+    await fetchProfileAndFriends(user);
+  };
+
+  const removeFriendship = async (friendshipId) => {
+    if (!supabase || !user) throw new Error('Sign in required.');
+    const { error } = await supabase
+      .from('friendships')
+      .delete()
+      .eq('id', friendshipId);
+
+    if (error) throw error;
+    await fetchProfileAndFriends(user);
   };
 
   const updateItemState = async (item, patch) => {
@@ -451,12 +812,24 @@ export function useMokurokuData() {
     userLists,
     allLists,
     stats,
+    profile,
+    friendships,
+    relatedProfiles,
+    profileSchemaMissing,
     errorMessage,
     setErrorMessage,
     signIn,
     signUp,
     signInWithGoogle,
     signOut,
+    checkUsernameAvailable,
+    saveProfile,
+    toggleFeaturedBook,
+    loadPublicProfile,
+    searchProfilesByUsername,
+    sendFriendRequest,
+    respondFriendRequest,
+    removeFriendship,
     updateItemState,
     addDiaryEntry,
     deleteDiaryEntry,

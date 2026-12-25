@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
 import { isSupabaseConfigured } from './lib/supabase';
 import { useMokurokuData } from './hooks/useMokurokuData';
@@ -7,6 +7,8 @@ import { DiscoverView } from './components/DiscoverView';
 import { DiaryView } from './components/DiaryView';
 import { ListsView } from './components/ListsView';
 import { QueueView } from './components/QueueView';
+import { ProfileView } from './components/ProfileView';
+import { EditProfileModal } from './components/EditProfileModal';
 import { AboutSection } from './components/AboutSection';
 import { ItemDetailModal } from './components/ItemDetailModal';
 import { AddCatalogModal } from './components/AddCatalogModal';
@@ -26,12 +28,24 @@ export function App() {
     diaryEntries,
     allLists,
     stats,
+    profile,
+    friendships,
+    relatedProfiles,
+    profileSchemaMissing,
     errorMessage,
     setErrorMessage,
     signIn,
     signUp,
     signInWithGoogle,
     signOut,
+    checkUsernameAvailable,
+    saveProfile,
+    toggleFeaturedBook,
+    loadPublicProfile,
+    searchProfilesByUsername,
+    sendFriendRequest,
+    respondFriendRequest,
+    removeFriendship,
     updateItemState,
     addDiaryEntry,
     deleteDiaryEntry,
@@ -40,9 +54,17 @@ export function App() {
     deleteList,
   } = useMokurokuData();
 
-  const [activeView, setActiveView] = useState('discover'); // 'discover' | 'diary' | 'lists' | 'queue'
+  const initialQueryUser = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('u') || null;
+  }, []);
+
+  const [activeView, setActiveView] = useState(initialQueryUser ? 'profile' : 'discover');
+  const [viewedUsername, setViewedUsername] = useState(initialQueryUser);
+  const [profileSubTab, setProfileSubTab] = useState('profile');
   const [selectedItemId, setSelectedItemId] = useState(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [addModalState, setAddModalState] = useState({
     open: false,
     initialTitle: '',
@@ -57,6 +79,13 @@ export function App() {
   const selectedItem =
     catalogItems.find((item) => item.id === selectedItemId) || null;
 
+  const pendingFriendCount = useMemo(() => {
+    if (!user) return 0;
+    return friendships.filter(
+      (f) => f.status === 'pending' && f.addressee_id === user.id
+    ).length;
+  }, [friendships, user]);
+
   const showToast = (text, type = 'success') => {
     setToast({ text, type });
   };
@@ -67,16 +96,72 @@ export function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // Sync browser back/forward for ?u=username shared profile links
+  useEffect(() => {
+    const onPopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const u = params.get('u');
+      if (u) {
+        setViewedUsername(u);
+        setActiveView('profile');
+      } else {
+        setViewedUsername(null);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const openUserProfile = (username, subTab = 'profile') => {
+    const url = new URL(window.location.href);
+    if (username) {
+      url.searchParams.set('u', username);
+      setViewedUsername(username);
+    } else {
+      url.searchParams.delete('u');
+      setViewedUsername(null);
+    }
+    window.history.pushState({}, '', url.toString());
+    setProfileSubTab(subTab);
+    setActiveView('profile');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleNavigate = (viewId) => {
     if (viewId === 'about') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('u');
+      window.history.replaceState({}, '', url.toString());
+      setViewedUsername(null);
       setActiveView('discover');
       setTimeout(() => {
         document.getElementById('about-creator')?.scrollIntoView({ behavior: 'smooth' });
       }, 60);
       return;
     }
+
+    if (viewId === 'profile') {
+      openUserProfile(null, 'profile');
+      return;
+    }
+
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('u')) {
+      url.searchParams.delete('u');
+      window.history.replaceState({}, '', url.toString());
+    }
+    setViewedUsername(null);
     setActiveView(viewId);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenStatShelf = (shelfTab) => {
+    if (!user) {
+      setAuthModalOpen(true);
+      showToast('Sign in to view your personal Read & Likes lists.', 'error');
+      return;
+    }
+    openUserProfile(null, shelfTab);
   };
 
   const handleQuickToggle = async (item, field) => {
@@ -132,6 +217,12 @@ export function App() {
     }
   };
 
+  const isSelectedFeatured = Boolean(
+    selectedItem &&
+      Array.isArray(profile?.featured_item_ids) &&
+      profile.featured_item_ids.includes(selectedItem.id)
+  );
+
   return (
     <div className="min-h-screen flex flex-col bg-[#14181c] text-[#f2f5f7]">
       <Navbar
@@ -139,17 +230,19 @@ export function App() {
         onNavigate={handleNavigate}
         catalogItems={catalogItems}
         user={user}
+        profile={profile}
+        pendingFriendCount={pendingFriendCount}
         onOpenAuth={() => setAuthModalOpen(true)}
+        onOpenOwnProfile={() => openUserProfile(null, 'profile')}
         onSignOut={handleSignOut}
         onSelectItem={(item) => setSelectedItemId(item.id)}
-        onOpenAddModal={(initialTitle, initialType) =>
-          setAddModalState({ open: true, initialTitle, initialType })
+        onOpenAddModal={(initialTitle, initialType, initialSource = 'YouTube') =>
+          setAddModalState({ open: true, initialTitle, initialType, initialSource })
         }
         onQuickAddYoutubePodcast={handleQuickAddYoutubePodcast}
         searchInputRef={searchInputRef}
       />
 
-      {/* Config / Error Notice Banner */}
       {!isSupabaseConfigured && (
         <div className="border-b border-[#ff8000]/25 bg-[#ff8000]/10 px-4 py-2 text-center text-xs text-[#ffd2a6]">
           Read-only preview mode: Add <code className="font-mono text-white">VITE_SUPABASE_URL</code>{' '}
@@ -203,6 +296,32 @@ export function App() {
                 onOpenAddModal={(initialTitle, initialType, initialSource = 'YouTube') =>
                   setAddModalState({ open: true, initialTitle, initialType, initialSource })
                 }
+                onOpenStatShelf={handleOpenStatShelf}
+              />
+            )}
+
+            {activeView === 'profile' && (
+              <ProfileView
+                user={user}
+                ownProfile={profile}
+                viewedUsername={viewedUsername}
+                initialSubTab={profileSubTab}
+                catalogItems={catalogItems}
+                ownItemStates={itemStates}
+                ownDiaryEntries={diaryEntries}
+                friendships={friendships}
+                relatedProfiles={relatedProfiles}
+                profileSchemaMissing={profileSchemaMissing}
+                onOpenAuth={() => setAuthModalOpen(true)}
+                onOpenEditProfile={() => setEditProfileOpen(true)}
+                onSelectItem={(item) => setSelectedItemId(item.id)}
+                onLoadPublicProfile={loadPublicProfile}
+                onSearchProfiles={searchProfilesByUsername}
+                onSendFriendRequest={sendFriendRequest}
+                onRespondFriendRequest={respondFriendRequest}
+                onRemoveFriendship={removeFriendship}
+                onOpenUserProfile={(uname) => openUserProfile(uname, 'profile')}
+                onShowToast={showToast}
               />
             )}
 
@@ -274,11 +393,34 @@ export function App() {
         itemState={selectedItem ? itemStates[selectedItem.id] : null}
         diaryEntries={diaryEntries}
         user={user}
+        isFeatured={isSelectedFeatured}
         onClose={() => setSelectedItemId(null)}
         onRequireAuth={() => setAuthModalOpen(true)}
         onUpdateState={updateItemState}
+        onToggleFeatured={async (item) => {
+          const updated = await toggleFeaturedBook(item);
+          const nowFeatured = updated.featured_item_ids?.includes(item.id);
+          showToast(
+            nowFeatured
+              ? `Pinned "${item.title}" to your Featured Books!`
+              : `Removed "${item.title}" from Featured Books.`
+          );
+        }}
         onAddDiaryEntry={addDiaryEntry}
         onDeleteDiaryEntry={deleteDiaryEntry}
+      />
+
+      <EditProfileModal
+        isOpen={editProfileOpen}
+        user={user}
+        profile={profile}
+        books={books}
+        onClose={() => setEditProfileOpen(false)}
+        onCheckUsername={checkUsernameAvailable}
+        onSaveProfile={async (payload) => {
+          const updated = await saveProfile(payload);
+          showToast(`Saved profile @${updated.username}!`);
+        }}
       />
 
       <AddCatalogModal

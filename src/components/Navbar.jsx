@@ -18,6 +18,7 @@ import { YOUTUBE_PODCAST_DIRECTORY } from '../data/starterCatalog';
 
 const NAV_TABS = [
   { id: 'discover', label: 'Discover' },
+  { id: 'profile', label: 'Profile' },
   { id: 'diary', label: 'Diary' },
   { id: 'lists', label: 'Lists' },
   { id: 'queue', label: 'Queue' },
@@ -29,7 +30,10 @@ export function Navbar({
   onNavigate,
   catalogItems,
   user,
+  profile,
+  pendingFriendCount = 0,
   onOpenAuth,
+  onOpenOwnProfile,
   onSignOut,
   onSelectItem,
   onOpenAddModal,
@@ -354,21 +358,41 @@ export function Navbar({
 
           {user ? (
             <div className="flex items-center gap-2">
-              <div
-                className="hidden xl:flex items-center gap-1.5 rounded-lg bg-[#1e2329] border border-white/10 px-2.5 py-1.5 text-xs text-[#9ab]"
-                title={user.email}
+              <button
+                type="button"
+                onClick={onOpenOwnProfile}
+                className="relative flex items-center gap-2 rounded-full border border-white/10 bg-[#1e2329] py-1 pl-1 pr-3 text-xs font-semibold text-white hover:border-[#00e054]/60 transition-colors cursor-pointer"
+                title="Open your Profile"
               >
-                <User className="h-3.5 w-3.5 text-[#40bcf4]" />
-                <span className="max-w-[140px] truncate">{user.email}</span>
-              </div>
+                <div className="h-6 w-6 overflow-hidden rounded-full bg-[#2c3440] flex items-center justify-center">
+                  {profile?.avatar_url ? (
+                    <img
+                      src={profile.avatar_url}
+                      alt={profile.username || 'Profile'}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <User className="h-3.5 w-3.5 text-[#00e054]" />
+                  )}
+                </div>
+                <span className="hidden sm:inline max-w-[120px] truncate uppercase tracking-wider text-[11px]">
+                  {profile?.username || (user.email || '').split('@')[0]}
+                </span>
+                {pendingFriendCount > 0 && (
+                  <span
+                    className="h-2 w-2 rounded-full bg-[#ff8000]"
+                    title={`${pendingFriendCount} pending friend request(s)`}
+                  />
+                )}
+              </button>
               <button
                 type="button"
                 onClick={onSignOut}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#1e2329] px-3 py-1.5 text-xs font-semibold text-[#9ab] hover:text-white hover:border-white/25 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#1e2329] px-2.5 py-1.5 text-xs font-semibold text-[#9ab] hover:text-white hover:border-white/25 transition-colors cursor-pointer"
                 title="Log Out"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Log Out</span>
+                <span className="hidden xl:inline">Log Out</span>
               </button>
             </div>
           ) : (

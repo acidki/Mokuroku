@@ -78,3 +78,60 @@ export async function uploadCoverToStorage(file, userId) {
   }
   return data.publicUrl;
 }
+
+/**
+ * Uploads a user's profile avatar image to Supabase Storage (`avatars` bucket, falling back to `covers`).
+ */
+export async function uploadAvatarToStorage(file, userId) {
+  if (!supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+  if (!userId) {
+    throw new Error('You must be signed in to upload a profile picture.');
+  }
+
+  const maxSizeBytes = 5 * 1024 * 1024;
+  if (file.size > maxSizeBytes) {
+    throw new Error('Profile picture must be 5 MB or smaller.');
+  }
+
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const uniqueName = `avatar-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext || 'jpg'}`;
+  const filePath = `${userId}/${uniqueName}`;
+
+  let bucket = 'avatars';
+  let { error: uploadError } = await supabase.storage
+    .from(bucket)
+    .upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: false,
+      contentType: file.type || 'image/jpeg',
+    });
+
+  // Fallback to 'covers' bucket if 'avatars' bucket hasn't been created yet
+  if (uploadError && /bucket.*not found/i.test(uploadError.message || '')) {
+    bucket = 'covers';
+    const retry = await supabase.storage
+      .from(bucket)
+      .upload(`avatars/${filePath}`, file, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: file.type || 'image/jpeg',
+      });
+    uploadError = retry.error;
+    if (!uploadError) {
+      const { data } = supabase.storage.from(bucket).getPublicUrl(`avatars/${filePath}`);
+      return data?.publicUrl;
+    }
+  }
+
+  if (uploadError) {
+    throw uploadError;
+  }
+
+  const { data } = supabase.storage.from(bucket).getPublicUrl(filePath);
+  if (!data?.publicUrl) {
+    throw new Error('Uploaded avatar, but failed to retrieve public URL.');
+  }
+  return data.publicUrl;
+}

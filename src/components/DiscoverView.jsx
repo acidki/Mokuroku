@@ -29,6 +29,7 @@ export function DiscoverView({
   onQuickToggle,
   onOpenAuth,
   onOpenAddModal,
+  onOpenStatShelf,
 }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [bookSearch, setBookSearch] = useState('');
@@ -131,9 +132,14 @@ export function DiscoverView({
             )}
           </div>
 
-          {/* Stats Cards */}
+          {/* Clickable Stats Cards -> directly open Read Books / Listened / Likes lists */}
           <div className="grid grid-cols-3 gap-3 sm:gap-4 shrink-0">
-            <div className="rounded-xl border border-white/10 bg-[#14181c]/80 px-4 py-3.5 text-center">
+            <button
+              type="button"
+              onClick={() => onOpenStatShelf('read_books')}
+              className="group rounded-xl border border-white/10 bg-[#14181c]/80 px-4 py-3.5 text-center transition-all hover:border-[#00e054]/60 hover:bg-[#192027] cursor-pointer"
+              title="View every book you've read"
+            >
               <div className="flex items-center justify-center gap-1.5 text-[#00e054] mb-1">
                 <BookOpen className="h-4 w-4" />
               </div>
@@ -143,9 +149,17 @@ export function DiscoverView({
               <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-[#9ab]">
                 Books Read
               </p>
-            </div>
+              <p className="mt-1 text-[10px] font-semibold text-[#00e054] opacity-80 group-hover:opacity-100">
+                View list →
+              </p>
+            </button>
 
-            <div className="rounded-xl border border-white/10 bg-[#14181c]/80 px-4 py-3.5 text-center">
+            <button
+              type="button"
+              onClick={() => onOpenStatShelf('listened')}
+              className="group rounded-xl border border-white/10 bg-[#14181c]/80 px-4 py-3.5 text-center transition-all hover:border-[#40bcf4]/60 hover:bg-[#192027] cursor-pointer"
+              title="View podcasts & TED Talks you've listened to"
+            >
               <div className="flex items-center justify-center gap-1.5 text-[#40bcf4] mb-1">
                 <Headphones className="h-4 w-4" />
               </div>
@@ -155,9 +169,17 @@ export function DiscoverView({
               <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-[#9ab]">
                 Podcasts Listened
               </p>
-            </div>
+              <p className="mt-1 text-[10px] font-semibold text-[#40bcf4] opacity-80 group-hover:opacity-100">
+                View list →
+              </p>
+            </button>
 
-            <div className="rounded-xl border border-white/10 bg-[#14181c]/80 px-4 py-3.5 text-center">
+            <button
+              type="button"
+              onClick={() => onOpenStatShelf('likes')}
+              className="group rounded-xl border border-white/10 bg-[#14181c]/80 px-4 py-3.5 text-center transition-all hover:border-[#ff8000]/60 hover:bg-[#192027] cursor-pointer"
+              title="View all your likes"
+            >
               <div className="flex items-center justify-center gap-1.5 text-[#ff8000] mb-1">
                 <Heart className="h-4 w-4" />
               </div>
@@ -167,7 +189,10 @@ export function DiscoverView({
               <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-[#9ab]">
                 Likes
               </p>
-            </div>
+              <p className="mt-1 text-[10px] font-semibold text-[#ff8000] opacity-80 group-hover:opacity-100">
+                View list →
+              </p>
+            </button>
           </div>
         </div>
       </section>

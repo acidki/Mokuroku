@@ -8,6 +8,7 @@ import {
   Loader2,
   MessageSquare,
   RotateCcw,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -20,9 +21,11 @@ export function ItemDetailModal({
   itemState,
   diaryEntries,
   user,
+  isFeatured = false,
   onClose,
   onRequireAuth,
   onUpdateState,
+  onToggleFeatured,
   onAddDiaryEntry,
   onDeleteDiaryEntry,
 }) {
@@ -258,6 +261,32 @@ export function ItemDetailModal({
                   <BookmarkPlus className="h-3.5 w-3.5" />
                   {inQueue ? 'In Queue' : 'Add to Queue'}
                 </button>
+
+                {!isPodcast && onToggleFeatured && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setActionError('');
+                      if (!user) {
+                        onRequireAuth();
+                        return;
+                      }
+                      try {
+                        await onToggleFeatured(item);
+                      } catch (err) {
+                        setActionError(err.message || 'Could not update featured book.');
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                      isFeatured
+                        ? 'bg-[#00e054]/20 border border-[#00e054]/50 text-[#00e054]'
+                        : 'border border-white/10 bg-[#2c3440] text-[#9ab] hover:text-white'
+                    }`}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {isFeatured ? 'Featured ★' : 'Feature on Profile'}
+                  </button>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
